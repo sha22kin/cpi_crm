@@ -68,6 +68,21 @@ class SecurityPartTwoTest extends TestCase
         $this->actingAs($this->user('U2'))->get('/')->assertOk();
     }
 
+    public function test_two_step_sign_in_can_be_switched_off_for_everyone(): void
+    {
+        config(['crm.two_factor' => false, 'crm.require_two_factor' => true]);
+        $this->user('U1')->enableTwoFactor(Totp::secret(), 1);
+        StudentAccount::firstOrFail()->enableTwoFactor(Totp::secret(), 1);
+        // Even accounts that had it on sign in with the password alone.
+        $this->post('/login', ['email' => 'boss@cpi.test', 'password' => self::PASSWORD])->assertRedirect('/');
+        $this->get('/')->assertOk()->assertSee('securityUrl: null', false);
+        $this->get('/security')->assertNotFound();
+        $this->get('/activity')->assertOk()->assertDontSee('/security');
+        $this->post('/student-panel/login', ['email' => 's1@mail.test', 'password' => self::PASSWORD])->assertRedirect('/student-panel');
+        $this->get('/student-panel')->assertOk()->assertDontSee('/student-panel/security');
+        $this->get('/student-panel/security')->assertNotFound();
+    }
+
     public function test_owner_is_told_about_a_new_device_and_repeated_wrong_passwords(): void
     {
         Notification::fake();

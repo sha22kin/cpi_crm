@@ -89,7 +89,7 @@ class AuthController extends Controller
         }
         RateLimiter::clear($throttleKey);
 
-        if ($user->two_factor_confirmed_at !== null) {
+        if ($user->needsTwoFactor()) {
             $request->session()->regenerate();
             $request->session()->put('2fa.login', ['id' => $user->id, 'pw' => $user->sessionFingerprint(), 'remember' => $request->boolean('remember'), 'at' => time()]);
 
@@ -140,7 +140,7 @@ class AuthController extends Controller
         }
         $user = User::find($p['id']);
 
-        return $user && $user->canSignIn() && $user->two_factor_confirmed_at !== null && hash_equals($p['pw'], $user->sessionFingerprint()) ? $user : null;
+        return $user && $user->canSignIn() && $user->needsTwoFactor() && hash_equals($p['pw'], $user->sessionFingerprint()) ? $user : null;
     }
 
     private function signIn(Request $request, User $user, bool $remember): RedirectResponse

@@ -72,7 +72,7 @@ class StudentAuthController extends Controller
         }
 
         RateLimiter::clear($throttleKey);
-        if ($account->two_factor_confirmed_at !== null) {
+        if ($account->needsTwoFactor()) {
             $request->session()->regenerate();
             $request->session()->put('2fa_student.login', ['id' => $account->id, 'pw' => EnsureStudentCanSignIn::fingerprint($account), 'remember' => $request->boolean('remember'), 'at' => time()]);
 
@@ -122,7 +122,7 @@ class StudentAuthController extends Controller
         }
         $account = StudentAccount::find($p['id']);
 
-        return $account && $account->canSignIn() && $account->two_factor_confirmed_at !== null
+        return $account && $account->canSignIn() && $account->needsTwoFactor()
             && hash_equals($p['pw'], EnsureStudentCanSignIn::fingerprint($account)) ? $account : null;
     }
 

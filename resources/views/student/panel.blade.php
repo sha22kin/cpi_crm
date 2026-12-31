@@ -342,7 +342,9 @@
             <div class="pw"><input id="password_confirmation" name="password_confirmation" type="password" required autocomplete="new-password" minlength="8" maxlength="200"><button type="button" class="eye" data-for="password_confirmation" aria-label="Show password">{!! $ico('eye') !!}</button></div></div>
           <button type="submit" class="primary">{{ Bi::text('পাসওয়ার্ড বদলান', 'Change password') }}</button>
         </form>
+        @if (config('crm.two_factor'))
         <p class="hint"><a href="{{ route('student.security') }}">{{ Bi::text('২-ধাপ লগইন', 'Two-step sign-in') }}: {{ $account->two_factor_confirmed_at ? Bi::text('চালু আছে', 'On') : Bi::text('চালু করুন', 'Turn on') }}</a></p>
+        @endif
       </div>
     </section>
 

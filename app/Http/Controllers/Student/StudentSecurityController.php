@@ -17,6 +17,7 @@ class StudentSecurityController extends Controller
 {
     public function show(Request $request): View
     {
+        abort_unless(config('crm.two_factor'), 404);
         $account = Auth::guard('student')->user();
         $secret = $account->two_factor_confirmed_at === null ? $request->session()->get('2fa_student.new') : null;
 
@@ -25,6 +26,7 @@ class StudentSecurityController extends Controller
 
     public function start(Request $request): RedirectResponse
     {
+        abort_unless(config('crm.two_factor'), 404);
         abort_if(Auth::guard('student')->user()->two_factor_confirmed_at !== null, 409);
         $this->checkPassword($request);
         $request->session()->put('2fa_student.new', Totp::secret());
@@ -34,6 +36,7 @@ class StudentSecurityController extends Controller
 
     public function confirm(Request $request): RedirectResponse
     {
+        abort_unless(config('crm.two_factor'), 404);
         $account = Auth::guard('student')->user();
         $secret = $request->session()->get('2fa_student.new');
         if (! $secret || $account->two_factor_confirmed_at !== null) {

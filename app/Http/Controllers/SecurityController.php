@@ -17,6 +17,7 @@ class SecurityController extends Controller
 {
     public function show(Request $request): View
     {
+        abort_unless(config('crm.two_factor'), 404);
         $user = $request->user();
         $secret = $user->two_factor_confirmed_at === null ? $request->session()->get('2fa.new') : null;
 
@@ -33,6 +34,7 @@ class SecurityController extends Controller
     /** Step 1: show a new key. Nothing changes until a code from the app is confirmed. */
     public function start(Request $request): RedirectResponse
     {
+        abort_unless(config('crm.two_factor'), 404);
         abort_if($request->user()->two_factor_confirmed_at !== null, 409);
         $this->checkPassword($request);
         $request->session()->put('2fa.new', Totp::secret());
@@ -42,6 +44,7 @@ class SecurityController extends Controller
 
     public function confirm(Request $request): RedirectResponse
     {
+        abort_unless(config('crm.two_factor'), 404);
         $user = $request->user();
         $secret = $request->session()->get('2fa.new');
         if (! $secret || $user->two_factor_confirmed_at !== null) {

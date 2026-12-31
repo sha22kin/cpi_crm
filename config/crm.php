@@ -94,7 +94,10 @@ return [
     // Set: backups are encrypted with this password (cpi:backup-open reads them). Keep a copy of it off the server.
     'backup_password' => env('CRM_BACKUP_PASSWORD'),
 
-    // Super Admins must turn on two-step sign-in before they can work.
+    // Two-step sign-in (authenticator app). Off: never asked for, and its pages and links are hidden.
+    'two_factor' => (bool) env('CRM_TWO_FACTOR', false),
+
+    // With it on: Super Admins must set it up before they can work.
     'require_two_factor' => (bool) env('CRM_REQUIRE_2FA', true),
 
     // Antivirus program for uploaded documents: full path of MpCmdRun.exe, clamscan or clamdscan. Empty = off.

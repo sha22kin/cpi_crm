@@ -33,7 +33,7 @@
       collections: @json($collections),
       superOnlyKeys: @json(config('crm.super_only_keys')),
       scope: @json($scope),
-      securityUrl: @json(route('security')),
+      securityUrl: @json(config('crm.two_factor') ? route('security') : null),
       activityUrl: @json(route('activity')),
       user: @json($user),
       passwordSet: @json($passwordSet),

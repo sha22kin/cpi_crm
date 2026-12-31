@@ -8,6 +8,12 @@ use Illuminate\Support\Str;
 /** Two-step sign-in (authenticator app + recovery codes) for staff and student accounts. */
 trait HasTwoFactor
 {
+    /** Is a code needed after the password? */
+    public function needsTwoFactor(): bool
+    {
+        return config('crm.two_factor') && $this->two_factor_confirmed_at !== null;
+    }
+
     /** @return string[] recovery codes, shown once */
     public function enableTwoFactor(string $secret, int $step): array
     {

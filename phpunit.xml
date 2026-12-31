@@ -24,6 +24,7 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="CAPTCHA_DISABLE" value="true"/>
+        <env name="CRM_TWO_FACTOR" value="true"/>
         <env name="CRM_REQUIRE_2FA" value="false"/>
         <env name="CRM_VIRUS_SCANNER" value=""/>
         <env name="CRM_BACKUP_PASSWORD" value="test-backup-1"/>

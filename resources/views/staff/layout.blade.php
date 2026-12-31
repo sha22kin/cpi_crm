@@ -16,7 +16,9 @@
   <header class="bar">
     <a class="back" href="{{ route('portal') }}">← {{ \App\Support\Bi::text('পোর্টালে ফিরুন', 'Back to portal') }}</a>
     <nav>
-      <a href="{{ route('security') }}" @class(['on' => request()->routeIs('security')])>{{ \App\Support\Bi::text('২-ধাপ লগইন', 'Two-step sign-in') }}</a>
+      @if (config('crm.two_factor'))
+        <a href="{{ route('security') }}" @class(['on' => request()->routeIs('security')])>{{ \App\Support\Bi::text('২-ধাপ লগইন', 'Two-step sign-in') }}</a>
+      @endif
       @if (auth('web')->user()?->isSuper())
         <a href="{{ route('activity') }}" @class(['on' => request()->routeIs('activity')])>{{ \App\Support\Bi::text('কার্যক্রমের লগ', 'Activity log') }}</a>
       @endif

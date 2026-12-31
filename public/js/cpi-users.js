@@ -288,7 +288,7 @@ function profileView() {
   const when = (iso) => iso ? `${fmtDate(String(iso).slice(0, 10))} ${tr(String(iso).slice(11, 16).replace(/\d/g, (x) => '০১২৩৪৫৬৭৮৯'[x]), String(iso).slice(11, 16))}` : '';
 
   return pageHead(own ? tr('আমার প্রোফাইল', 'My Profile') : tr('ইউজার প্রোফাইল', 'User Profile'), own ? tr('আপনার অ্যাকাউন্ট ও কাজের সারাংশ', 'Your account and work summary') : tr('সুপার অ্যাডমিন হিসেবে এই ইউজারের তথ্য দেখছেন', 'Viewing this user as Super Admin'),
-    (own ? `<a class="btn btn-secondary" href="${esc(CPI_CONFIG.securityUrl)}">${icon('check')} ${tr('২-ধাপ লগইন', 'Two-step sign-in')}</a>` : '') +
+    (own && CPI_CONFIG.securityUrl ? `<a class="btn btn-secondary" href="${esc(CPI_CONFIG.securityUrl)}">${icon('check')} ${tr('২-ধাপ লগইন', 'Two-step sign-in')}</a>` : '') +
     (own ? btn(`${icon('key')} ${tr('পাসওয়ার্ড পরিবর্তন', 'Change password')}`, 'changePassword', 'btn-secondary') : '') +
     (isSuper ? btn(tr('ইউজার ও রোল', 'Users & Roles'), 'roleOpen', 'btn-secondary', 'data-target="roleMgmt"') : '') +
     (isSuper ? btn(tr('ইউজার এডিট', 'Edit User'), 'roleUserEdit', 'btn-primary', `data-id="${esc(u.id)}"`) : '')) +

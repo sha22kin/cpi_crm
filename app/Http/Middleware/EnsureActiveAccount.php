@@ -33,7 +33,7 @@ class EnsureActiveAccount
         }
 
         // Super Admins must have two-step sign-in: until then only its set-up page opens.
-        if ($user?->isSuper() && config('crm.require_two_factor') && $user->two_factor_confirmed_at === null
+        if ($user?->isSuper() && config('crm.two_factor') && config('crm.require_two_factor') && $user->two_factor_confirmed_at === null
             && ! $request->routeIs('security', 'security.start', 'security.confirm', 'logout')) {
             return $request->expectsJson()
                 ? response()->json(['message' => 'Two-step sign-in is required.', 'setup' => route('security')], 403)
