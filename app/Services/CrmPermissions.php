@@ -10,13 +10,13 @@ use Illuminate\Support\Facades\DB;
  * Super Admin may do everything; everyone else follows the role matrix, with
  * per-user overrides, and any write also needs View on that module.
  *
+ * What each permission opens is listed in config/crm_access.php (CrmAccess).
+ *
  * The matrix is read from MySQL, which only a Super Admin can change.
  */
 class CrmPermissions
 {
     public const OPS = ['view', 'create', 'edit', 'delete', 'export'];
-
-    public const WRITE_OPS = ['create', 'edit', 'delete'];
 
     private ?array $matrix = null;
 
@@ -53,41 +53,6 @@ class CrmPermissions
         $allowed = is_bool($override) ? $override : $rolePerm;
 
         return $op === 'view' ? $allowed : ($allowed && $this->can($module, 'view'));
-    }
-
-    /** Add, Edit or Delete permission on at least one of the modules. */
-    public function canWriteAny(array $modules): bool
-    {
-        if ($this->isSuper()) {
-            return true;
-        }
-        foreach ($modules as $module) {
-            foreach (self::WRITE_OPS as $op) {
-                if ($this->can($module, $op)) {
-                    return true;
-                }
-            }
-        }
-
-        return false;
-    }
-
-    /** May this user save a change to the given top-level data key? */
-    public function canWriteKey(string $key): bool
-    {
-        if ($this->isSuper()) {
-            return true;
-        }
-        if (in_array($key, config('crm.super_only_keys'), true)) {
-            return false;
-        }
-        if (in_array($key, config('crm.open_keys'), true)) {
-            return true;
-        }
-        $collection = config('crm.collections')[$key] ?? null;
-        $modules = $collection['modules'] ?? (config('crm.setting_modules')[$key] ?? ['settings']);
-
-        return $this->canWriteAny($modules);
     }
 
     private function matrix(): array

@@ -33,7 +33,7 @@
     html.en [data-lang-en]{display:revert}
     html.en [data-lang-bn]{display:none}
   </style>
-  <script>
+  <script nonce="{{ app('csp.nonce') }}">
     try { if (localStorage.getItem('cpi_lang') === 'en') document.documentElement.classList.add('en'); } catch (_) {}
   </script>
 </head>
@@ -55,7 +55,7 @@
         @if ($errors->has('token'))
           <span data-lang-bn>সেটআপ কোড সঠিক নয় (.env ফাইলের CRM_SETUP_TOKEN)।</span><span data-lang-en>Wrong setup code (CRM_SETUP_TOKEN in .env).</span>
         @elseif ($errors->has('password'))
-          <span data-lang-bn>পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে এবং দুবার একই হতে হবে।</span><span data-lang-en>Password must be at least 8 characters and match.</span>
+          <span data-lang-bn>পাসওয়ার্ড কমপক্ষে ৮টি (অক্ষর ও সংখ্যা মিলিয়ে) হতে হবে এবং দুবার একই হতে হবে।</span><span data-lang-en>Password must be at least 8 characters with letters and digits, not an obvious word, and match.</span>
         @else
           <span data-lang-bn>সব ঘর সঠিকভাবে পূরণ করুন।</span><span data-lang-en>Please fill in every field correctly.</span>
         @endif
@@ -70,7 +70,7 @@
       <input id="name" name="name" type="text" value="{{ old('name') }}" required maxlength="90">
       <label for="email"><span data-lang-bn>ইমেইল (লগইনের জন্য)</span><span data-lang-en>Email (for sign-in)</span></label>
       <input id="email" name="email" type="email" value="{{ old('email') }}" required maxlength="191" autocomplete="username">
-      <label for="password"><span data-lang-bn>পাসওয়ার্ড (কমপক্ষে ৮ অক্ষর)</span><span data-lang-en>Password (min. 8 characters)</span></label>
+      <label for="password"><span data-lang-bn>পাসওয়ার্ড (কমপক্ষে ৮টি, অক্ষর ও সংখ্যা মিলিয়ে)</span><span data-lang-en>Password (min. 8, letters and digits)</span></label>
       <input id="password" name="password" type="password" required minlength="8" maxlength="200" autocomplete="new-password">
       <label for="password_confirmation"><span data-lang-bn>পাসওয়ার্ড আবার</span><span data-lang-en>Repeat password</span></label>
       <input id="password_confirmation" name="password_confirmation" type="password" required minlength="8" maxlength="200" autocomplete="new-password">
@@ -82,7 +82,7 @@
       <button type="button" class="lang" id="langBtn"><span data-lang-bn>EN</span><span data-lang-en>বাংলা</span></button>
     </div>
   </main>
-  <script>
+  <script nonce="{{ app('csp.nonce') }}">
     document.getElementById('langBtn').addEventListener('click', function () {
       var en = document.documentElement.classList.toggle('en');
       document.documentElement.lang = en ? 'en' : 'bn';

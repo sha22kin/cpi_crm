@@ -19,10 +19,7 @@
 | `unique` names a field that must not repeat (invoice no., student ST ID);
 | `link` names a field kept in an indexed column (payment → invoice).
 |
-| `modules` lists the sidebar modules whose users may change that data:
-| a save is accepted when the signed-in user has Add, Edit or Delete
-| permission on at least one of them (same permission matrix as the
-| Users & Roles screen). Super Admins may change everything.
+| Who may see and change each collection: config/crm_access.php.
 |
 */
 
@@ -32,59 +29,46 @@ return [
 
     'collections' => [
         // Students & academics
-        'students' => ['table' => 'students', 'type' => 'list', 'unique' => 'stId',
-            'modules' => ['students', 'admissions', 'academics', 'idCards', 'alumni', 'fees', 'discounts', 'studentLedger', 'custody']],
-        'attendance' => ['table' => 'student_attendance', 'type' => 'map', 'modules' => ['attendance']],
-        'custodyItems' => ['table' => 'custody_items', 'type' => 'list', 'modules' => ['custody']],
-        'custodyEvents' => ['table' => 'custody_events', 'type' => 'list', 'modules' => ['custody']],
+        'students' => ['table' => 'students', 'type' => 'list', 'unique' => 'stId'],
+        'attendance' => ['table' => 'student_attendance', 'type' => 'map'],
+        'custodyItems' => ['table' => 'custody_items', 'type' => 'list', 'owner' => 'studentId'],
+        'custodyEvents' => ['table' => 'custody_events', 'type' => 'list', 'owner' => 'studentId'],
 
         // Accounts & fees
-        'invoices' => ['table' => 'invoices', 'type' => 'list', 'unique' => 'invoiceNo',
-            'modules' => ['fees', 'studentLedger', 'discounts', 'reminders', 'students', 'admissions', 'idCards', 'academics']],
-        'payments' => ['table' => 'payments', 'type' => 'list', 'link' => 'invoiceId', 'modules' => ['fees', 'studentLedger']],
-        'receiptLinks' => ['table' => 'receipt_links', 'type' => 'map', 'modules' => ['fees', 'studentLedger']],
+        'invoices' => ['table' => 'invoices', 'type' => 'list', 'unique' => 'invoiceNo', 'owner' => 'studentId'],
+        'payments' => ['table' => 'payments', 'type' => 'list', 'link' => 'invoiceId'],
+        'receiptLinks' => ['table' => 'receipt_links', 'type' => 'map'],
 
         // Admissions
-        'admissions' => ['table' => 'admissions', 'type' => 'list', 'modules' => ['admissions', 'marketing']],
+        'admissions' => ['table' => 'admissions', 'type' => 'list'],
 
         // Employees / HR
-        'staff' => ['table' => 'staff', 'type' => 'list', 'modules' => ['staff', 'empAttendance', 'empLeave', 'empLoans']],
-        'staffAttendance' => ['table' => 'staff_attendance', 'type' => 'map', 'modules' => ['empAttendance', 'empLeave']],
-        'staffLeaves' => ['table' => 'staff_leaves', 'type' => 'list', 'modules' => ['empLeave']],
-        'staffLoans' => ['table' => 'staff_loans', 'type' => 'list', 'modules' => ['empLoans']],
+        'staff' => ['table' => 'staff', 'type' => 'list'],
+        'staffAttendance' => ['table' => 'staff_attendance', 'type' => 'map'],
+        'staffLeaves' => ['table' => 'staff_leaves', 'type' => 'list'],
+        'staffLoans' => ['table' => 'staff_loans', 'type' => 'list'],
 
         // Certificate & training
-        'nonDegreePrograms' => ['table' => 'training_programs', 'type' => 'list', 'modules' => ['trainingPrograms', 'finance']],
-        'nonDegreeParticipants' => ['table' => 'training_participants', 'type' => 'list', 'modules' => ['trainingPrograms', 'finance']],
-        'nonDegreeTransactions' => ['table' => 'training_transactions', 'type' => 'list',
-            'modules' => ['trainingPrograms', 'projects', 'finance', 'inventory', 'marketing', 'institutionExpenses']],
+        'nonDegreePrograms' => ['table' => 'training_programs', 'type' => 'list'],
+        'nonDegreeParticipants' => ['table' => 'training_participants', 'type' => 'list'],
+        'nonDegreeTransactions' => ['table' => 'training_transactions', 'type' => 'list'],
 
         // Projects, inventory, marketing
-        'cpiProjects' => ['table' => 'projects', 'type' => 'list', 'modules' => ['projects', 'finance']],
-        'inventoryItems' => ['table' => 'inventory_items', 'type' => 'list', 'modules' => ['inventory', 'marketing']],
-        'inventoryMoves' => ['table' => 'inventory_moves', 'type' => 'list', 'modules' => ['inventory', 'marketing']],
-        'marketingContacts' => ['table' => 'marketing_contacts', 'type' => 'list', 'modules' => ['marketing', 'admissions']],
-        'marketingCampaigns' => ['table' => 'marketing_campaigns', 'type' => 'list', 'modules' => ['marketing']],
-        'marketingActivities' => ['table' => 'marketing_activities', 'type' => 'list', 'modules' => ['marketing']],
-        'marketingTouches' => ['table' => 'marketing_touches', 'type' => 'list', 'modules' => ['marketing', 'admissions']],
+        'cpiProjects' => ['table' => 'projects', 'type' => 'list'],
+        'inventoryItems' => ['table' => 'inventory_items', 'type' => 'list'],
+        'inventoryMoves' => ['table' => 'inventory_moves', 'type' => 'list'],
+        'marketingContacts' => ['table' => 'marketing_contacts', 'type' => 'list'],
+        'marketingCampaigns' => ['table' => 'marketing_campaigns', 'type' => 'list'],
+        'marketingActivities' => ['table' => 'marketing_activities', 'type' => 'list'],
+        'marketingTouches' => ['table' => 'marketing_touches', 'type' => 'list'],
 
         // Institutional expenses
-        'institutionExpenses' => ['table' => 'institution_expenses', 'type' => 'list',
-            'modules' => ['institutionExpenses', 'inventory', 'marketing', 'finance']],
-        'institutionExpensePayments' => ['table' => 'institution_expense_payments', 'type' => 'list',
-            'modules' => ['institutionExpenses', 'inventory', 'marketing', 'finance']],
+        'institutionExpenses' => ['table' => 'institution_expenses', 'type' => 'list'],
+        'institutionExpensePayments' => ['table' => 'institution_expense_payments', 'type' => 'list'],
 
         // Users, roles & audit (Super Admin only, see super_only_keys)
-        'roleUsers' => ['table' => 'role_users', 'type' => 'list', 'modules' => []],
-        'permissionAudit' => ['table' => 'permission_audit', 'type' => 'list', 'modules' => []],
-    ],
-
-    // Settings rows: which modules may change them. Unlisted keys need Settings.
-    'setting_modules' => [
-        'fees' => ['settings', 'fees'],
-        'feePolicy' => ['settings', 'fees'],
-        'attendanceCalendar' => ['attendance', 'settings'],
-        'idCardSettings' => ['idCards', 'settings'],
+        'roleUsers' => ['table' => 'role_users', 'type' => 'list'],
+        'permissionAudit' => ['table' => 'permission_audit', 'type' => 'list'],
     ],
 
     // Written by the app itself on load (schema version flags): any signed-in user.
@@ -103,6 +87,31 @@ return [
 
     // Daily database backups (storage/app/backups); how many to keep.
     'backup_keep' => (int) env('CRM_BACKUP_KEEP', 14),
+
+    // Second copy of every backup (another disk or a synced folder), so one failure cannot take both.
+    'backup_copy_dir' => env('CRM_BACKUP_COPY_DIR'),
+
+    // Set: backups are encrypted with this password (cpi:backup-open reads them). Keep a copy of it off the server.
+    'backup_password' => env('CRM_BACKUP_PASSWORD'),
+
+    // Super Admins must turn on two-step sign-in before they can work.
+    'require_two_factor' => (bool) env('CRM_REQUIRE_2FA', true),
+
+    // Antivirus program for uploaded documents: full path of MpCmdRun.exe, clamscan or clamdscan. Empty = off.
+    'virus_scanner' => env('CRM_VIRUS_SCANNER'),
+
+    // Encrypted inside the stored records (App\Support\Sealed).
+    'sealed' => [
+        'students' => ['phone', 'profile.nid', 'profile.fatherPhone', 'profile.motherPhone', 'profile.guardianPhone', 'alumni.contactPhone'],
+        'custodyEvents' => ['recipientPhone'],
+        'staff' => ['phone', 'emergencyContact'],
+        'admissions' => ['phone'],
+        'nonDegreeParticipants' => ['phone'],
+        'marketingContacts' => ['phone'],
+    ],
+
+    // Days the activity log is kept.
+    'activity_days' => (int) env('CRM_ACTIVITY_DAYS', 365),
 
     // How often an open page fetches other users' changes (seconds).
     'poll_seconds' => (int) env('CRM_POLL_SECONDS', 15),

@@ -110,6 +110,35 @@ class AuthAndPermissionsTest extends TestCase
         $this->assertNull(DB::table('app_settings')->where('setting_key', 'fees')->value('value'));
     }
 
+    public function test_disabled_students_permission_alone_can_save_a_student(): void
+    {
+        $permission = fn (bool $edit) => $this->valueOp('roleMatrix', ['teacher' => [
+            'disabledStudents' => ['view' => true, 'create' => false, 'edit' => $edit, 'delete' => false, 'export' => false],
+        ]]);
+        $save = function (array $change) {
+            $record = ['id' => 'ST1', 'name' => 'A', 'stId' => 'ST1', 'status' => 'Active'];
+
+            return $this->actingAs($this->teacher())->postJson('/api/sync', ['ops' => [['key' => 'students', 'kind' => 'list', 'upsert' => [
+                ['ST1', 0, json_encode($change + $record), (int) DB::table('students')->value('revision')],
+            ], 'delete' => []]]])->assertOk();
+        };
+        $status = fn () => json_decode(DB::table('students')->value('data'), true)['status'];
+
+        app(CrmStore::class)->apply([['key' => 'students', 'kind' => 'list', 'replace' => true, 'delete' => [], 'upsert' => [
+            ['ST1', 0, json_encode(['id' => 'ST1', 'name' => 'A', 'stId' => 'ST1', 'status' => 'Active'])],
+        ]]]);
+
+        DB::table('app_settings')->updateOrInsert(['setting_key' => 'roleMatrix'], ['value' => $permission(false)['value']]);
+        $save(['status' => 'Disabled'])->assertJson(['rejected' => ['students']]);
+        $this->assertSame('Active', $status());
+
+        DB::table('app_settings')->updateOrInsert(['setting_key' => 'roleMatrix'], ['value' => $permission(true)['value']]);
+        $save(['status' => 'Disabled'])->assertJson(['rejected' => []]);
+        $this->assertSame('Disabled', $status());
+        // The same permission does not open the rest of the record.
+        $save(['status' => 'Disabled', 'name' => 'Other'])->assertJson(['rejected' => ['students']]);
+    }
+
     public function test_teacher_cannot_change_roles_or_promote_self(): void
     {
         $this->actingAs($this->teacher());

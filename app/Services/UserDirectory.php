@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
@@ -44,7 +45,11 @@ class UserDirectory
             if (! in_array($u['role'] ?? '', $roles, true)) {
                 throw new InvalidArgumentException('Unknown user role.');
             }
-            if (($u['role'] ?? '') === 'super' && ($u['active'] ?? true) !== false) {
+            $status = self::status($u);
+            if (($u['status'] ?? 'active') === 'suspended' && ! preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($u['suspendedUntil'] ?? ''))) {
+                throw new InvalidArgumentException('A suspension needs an end date.');
+            }
+            if (($u['role'] ?? '') === 'super' && $status === 'active') {
                 $activeSuper = true;
             }
         }
@@ -83,9 +88,27 @@ class UserDirectory
                 'name' => mb_substr(trim((string) ($u['name'] ?? '')), 0, 190) ?: $id,
                 'email' => strtolower(trim((string) $u['email'])),
                 'role' => (string) $u['role'],
-                'active' => ($u['active'] ?? true) !== false,
+                'active' => ($u['active'] ?? true) !== false && ($u['status'] ?? 'active') !== 'blocked',
+                'status' => in_array($u['status'] ?? 'active', User::STATUSES, true) ? ($u['status'] ?? 'active') : 'active',
+                'suspended_until' => ($u['status'] ?? '') === 'suspended' ? Carbon::parse((string) $u['suspendedUntil'])->endOfDay() : null,
             ])->save();
         }
+    }
+
+    /** Status a roleUsers record gives its account right now (active / suspended / blocked). */
+    public static function status(array $u): string
+    {
+        if (($u['active'] ?? true) === false) {
+            return 'blocked';
+        }
+        $status = (string) ($u['status'] ?? 'active');
+        if ($status === 'suspended') {
+            $until = (string) ($u['suspendedUntil'] ?? '');
+
+            return preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) && Carbon::parse($until)->endOfDay()->isPast() ? 'active' : 'suspended';
+        }
+
+        return in_array($status, User::STATUSES, true) ? $status : 'active';
     }
 
     /** @return string[] */
@@ -95,6 +118,32 @@ class UserDirectory
         $custom = $raw ? json_decode($raw, true) : [];
 
         return array_merge(config('crm.builtin_roles'), is_array($custom) ? array_map('strval', array_keys($custom)) : []);
+    }
+
+    /** cpi_user_id => status, last sign-in and creation time of each account. */
+    public function accountDetails(): object
+    {
+        $out = [];
+        foreach (User::whereNotNull('cpi_user_id')->get() as $u) {
+            $out[$u->cpi_user_id] = [
+                'status' => $u->effectiveStatus(),
+                'lastLoginAt' => $u->last_login_at?->toIso8601String(),
+                'createdAt' => $u->created_at?->toIso8601String(),
+                'passwordSet' => $u->password_set_at !== null,
+            ];
+        }
+
+        return (object) $out;
+    }
+
+    /** The user's own employee card for their profile page (staff data itself may be hidden from them). */
+    public function ownStaff(User $user): ?array
+    {
+        $own = collect($this->roleUsers())->firstWhere('id', $user->cpi_user_id);
+        $data = empty($own['staffId']) ? null : DB::table(config('crm.collections.staff.table'))->where('record_key', $own['staffId'])->value('data');
+        $staff = $data ? json_decode(\App\Support\Sealed::open($data), true) : null;
+
+        return is_array($staff) ? array_intersect_key($staff, array_flip(['id', 'name', 'designation', 'department', 'phone', 'photo'])) : null;
     }
 
     /** cpi_user_id of every account that has a password. */

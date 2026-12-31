@@ -23,6 +23,10 @@
         <env name="BCRYPT_ROUNDS" value="4"/>
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
+        <env name="CAPTCHA_DISABLE" value="true"/>
+        <env name="CRM_REQUIRE_2FA" value="false"/>
+        <env name="CRM_VIRUS_SCANNER" value=""/>
+        <env name="CRM_BACKUP_PASSWORD" value="test-backup-1"/>
         <env name="DB_CONNECTION" value="sqlite"/>
         <env name="DB_DATABASE" value=":memory:"/>
         <env name="DB_URL" value=""/>

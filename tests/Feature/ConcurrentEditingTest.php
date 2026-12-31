@@ -68,7 +68,7 @@ class ConcurrentEditingTest extends TestCase
         $this->as('USR-002')->sync([$this->editStudent(['name' => 'Rahim', 'phone' => '1', 'address' => 'Dhaka'], $base)])
             ->assertStatus(409)->assertJson(['conflict' => 'changed', 'keys' => ['students']]);
 
-        $saved = json_decode(DB::table('students')->where('record_key', 'S1')->value('data'), true);
+        $saved = json_decode(\App\Support\Sealed::open(DB::table('students')->where('record_key', 'S1')->value('data')), true);
         $this->assertSame('0171', $saved['phone']);
     }
 
@@ -185,7 +185,7 @@ class ConcurrentEditingTest extends TestCase
             ['key' => 'attendance', 'kind' => 'map', 'delete' => [], 'upsert' => [['S1|2026-12-01', 0, '"P"', 0]]],
         ])->assertOk();
 
-        $res = $this->as('USR-002')->getJson('/api/changes?since='.$since)->assertOk();
+        $res = $this->as('USR-002')->getJson('/api/changes?scope=super&since='.$since)->assertOk();
         $res->assertJsonPath('full', false)
             ->assertJsonPath('collections.students.upsert.0.0', 'S1')
             ->assertJsonPath('collections.students.upsert.0.2.name', 'Updated')
@@ -193,8 +193,8 @@ class ConcurrentEditingTest extends TestCase
             ->assertJsonPath('collections.attendance.upsert.0.2', 'P');
         $this->assertArrayNotHasKey('roleUsers', $res->json('collections'));
 
-        $this->getJson('/api/changes?since='.$res->json('revision'))->assertOk()->assertJsonPath('collections', []);
-        $this->getJson('/api/changes?since=0')->assertOk()->assertJsonPath('full', true);
+        $this->getJson('/api/changes?scope=super&since='.$res->json('revision'))->assertOk()->assertJsonPath('collections', []);
+        $this->getJson('/api/changes?scope=super&since=0')->assertOk()->assertJsonPath('full', true);
     }
 
     public function test_changes_need_login(): void

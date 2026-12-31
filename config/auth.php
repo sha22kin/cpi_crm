@@ -42,6 +42,12 @@ return [
             'driver' => 'session',
             'provider' => 'users',
         ],
+
+        // Students sign in separately at /student-panel; this guard never opens the staff portal.
+        'student' => [
+            'driver' => 'session',
+            'provider' => 'student_accounts',
+        ],
     ],
 
     /*
@@ -65,6 +71,11 @@ return [
         'users' => [
             'driver' => 'eloquent',
             'model' => env('AUTH_MODEL', User::class),
+        ],
+
+        'student_accounts' => [
+            'driver' => 'eloquent',
+            'model' => App\Models\StudentAccount::class,
         ],
 
         // 'users' => [
@@ -98,6 +109,13 @@ return [
             'table' => env('AUTH_PASSWORD_RESET_TOKEN_TABLE', 'password_reset_tokens'),
             'expire' => 60,
             'throttle' => 60,
+        ],
+
+        'students' => [
+            'provider' => 'student_accounts',
+            'table' => 'student_password_reset_tokens',
+            'expire' => 60,
+            'throttle' => 120,
         ],
     ],
 

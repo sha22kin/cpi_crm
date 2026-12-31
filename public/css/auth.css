@@ -1,0 +1,80 @@
+/* Sign-in pages: staff login and the student panel sign-in / password pages. */
+:root{--teal:#0b8583;--ink:#1b2b45;--muted:#5f6e85;--border:#d5dfea;--red:#b23744}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:28px 18px;font-family:'Hind Siliguri',sans-serif;color:var(--ink);background:#e6edf5}
+.box{width:min(940px,100%);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 24px 64px #1b355c2b}
+
+/* left half: institute */
+.panel{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:40px 34px;color:#fff;background:radial-gradient(circle at 100% 0,#ffffff24 0 130px,transparent 131px),radial-gradient(circle at 0 100%,#ffffff1a 0 170px,transparent 171px),linear-gradient(150deg,#0b8583,#2b62c9)}
+.logo{width:92px;height:92px;border-radius:50%;background:#fff;color:#1480a0;display:grid;place-items:center;margin-bottom:22px}
+.logo svg{width:48px;height:48px}
+.panel h2{font-size:26px;line-height:1.4;font-weight:700;margin:0 0 8px;text-wrap:balance}
+.panel p{margin:0;font-size:15px}
+
+/* right half: form */
+.right{padding:38px 44px 32px;min-width:0}
+.head{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;margin-bottom:22px}
+h1{font-size:27px;line-height:1.35;margin:0 0 3px;font-weight:700}
+p.sub{margin:0;color:var(--muted);font-size:15px}
+.lang{border:1px solid var(--border);border-radius:10px;background:#fff;color:#44546c;padding:0 14px;height:40px;font-weight:600;font-size:13px;flex-shrink:0}
+.lang:hover{border-color:var(--teal);color:var(--teal)}
+label{display:block;font-size:14px;font-weight:600;margin:0 0 6px}
+.field{position:relative;margin-bottom:16px}
+input[type=email],input[type=password],input[type=text]{width:100%;height:50px;border:1px solid var(--border);border-radius:12px;padding:0 15px;font:inherit;font-size:16px;color:var(--ink);outline:0;background:#fff;transition:border-color .15s,box-shadow .15s}
+.field.pw input{padding-right:54px}
+input:hover{border-color:#b3c2d4}
+input[type=email]:focus,input[type=password]:focus,input[type=text]:focus{border-color:#1497a5;box-shadow:0 0 0 4px #1497a526}
+button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,.remember input:focus-visible{outline:3px solid #1497a566;outline-offset:2px}
+.eye{position:absolute;right:5px;top:5px;width:40px;height:40px;border:0;border-radius:9px;background:none;color:#66758c;display:grid;place-items:center}
+.eye:hover{color:var(--teal);background:#eaf4f5}
+.eye .off,.eye[aria-pressed=true] .on{display:none}
+.eye[aria-pressed=true] .off{display:block}
+.captcha{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;margin-bottom:16px}
+.code{display:flex;border:1px solid var(--border);border-radius:12px;overflow:hidden;background:#eef6f8;height:50px}
+.code img{width:190px;height:48px;display:block}
+.code button{width:42px;border:0;border-left:1px solid var(--border);background:#fff;color:#66758c;display:grid;place-items:center}
+.code button:hover{color:var(--teal);background:#eaf4f5}
+.code button:focus-visible{outline-offset:-3px}
+.captcha input[type=text]{letter-spacing:.14em;font-weight:600;text-align:center;padding:0 8px}
+.remember{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:500;margin:0 0 20px;width:fit-content;cursor:pointer}
+.remember input{accent-color:var(--teal);width:18px;height:18px;margin:0}
+.submit{width:100%;height:51px;border:0;border-radius:12px;font-size:17px;font-weight:700;color:#fff;background:var(--teal);transition:background .15s}
+.submit:hover{background:#086f6d}
+.submit:active{background:#065d5b}
+.submit[disabled]{opacity:.7;cursor:progress}
+.error{background:#fdf0f1;color:var(--red);border:1px solid #f3cdd1;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:18px}
+.foot{margin:18px 0 0;font-size:13px;color:var(--muted);text-align:center}
+.foot a{color:var(--teal);font-weight:700}
+[data-lang-en]{display:none}
+html.en [data-lang-en]{display:revert}
+html.en [data-lang-bn]{display:none}
+
+@media(max-width:920px){
+  .box{grid-template-columns:minmax(0,1fr);max-width:460px}
+  .panel{padding:24px 22px}
+  .logo{width:62px;height:62px;margin-bottom:12px}
+  .logo svg{width:32px;height:32px}
+  .panel h2{font-size:19px;margin-bottom:2px}
+  .right{padding:26px 24px}
+}
+@media(max-width:440px){
+  body{padding:16px 14px}
+  .right{padding:24px 20px}
+  .captcha{grid-template-columns:minmax(0,1fr)}
+  .code img{flex:1;width:auto;min-width:0;object-fit:contain}
+  .code button{width:52px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* shared by the student pages */
+.note{background:#eef8f7;color:#0b6a68;border:1px solid #c9ebe7;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:18px}
+.links{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:0 0 18px;font-size:14px}
+.links a,.back a{color:var(--teal);font-weight:600}
+.back{margin:18px 0 0;font-size:13px;text-align:center}
+.tag{display:inline-block;margin-top:12px;padding:5px 13px;border-radius:99px;background:#ffffff26;font-size:13px;font-weight:600}
+/* Two-step sign-in (student) */
+.codes{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;list-style:none;padding:0;margin:14px 0;font-family:monospace}
+.codes li{background:#f3f6fb;border-radius:8px;padding:7px;text-align:center}
+.qr{display:block;margin:10px auto;border:1px solid #e3eaf2;border-radius:12px}
+.foot code{overflow-wrap:anywhere}

@@ -2,6 +2,8 @@
 
 namespace App\Services;
 
+use App\Support\Sealed;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -17,7 +19,8 @@ use InvalidArgumentException;
  * - Invoice numbers / ST IDs stay unique and an invoice cannot be paid twice.
  *
  * JSON is stored exactly as the browser sent it and re-assembled as raw
- * strings, so values such as an empty object `{}` never turn into `[]`.
+ * strings, so values such as an empty object `{}` never turn into `[]`. Only phone
+ * and NID numbers are encrypted in it (App\Support\Sealed): opened on every read here.
  */
 class CrmStore
 {
@@ -51,7 +54,7 @@ class CrmStore
      * Full state as a JSON string, or null when nothing has been saved yet
      * (the page then creates its starter data and saves it).
      */
-    public function stateJson(): ?string
+    public function stateJson(?CrmAccess $access = null): ?string
     {
         if (! $this->initialized()) {
             return null;
@@ -59,10 +62,10 @@ class CrmStore
 
         $parts = [];
         foreach (DB::table($this->settingsTable())->orderBy('id')->get(['setting_key', 'value']) as $row) {
-            $parts[] = $this->jsonKey($row->setting_key).':'.$row->value;
+            $parts[] = $this->jsonKey($row->setting_key).':'.($access ? $access->visibleSetting($row->setting_key, $row->value) : $row->value);
         }
         foreach ($this->collections() as $key => $collection) {
-            $rows = DB::table($collection['table'])->orderBy('position')->orderBy('id')->get(['record_key', 'data']);
+            $rows = $this->visibleRows($key, $collection, $access, ['record_key', 'data']);
             if ($collection['type'] === 'list') {
                 $parts[] = $this->jsonKey($key).':['.$rows->pluck('data')->implode(',').']';
             } else {
@@ -78,10 +81,22 @@ class CrmStore
      * Revisions the page starts from: {"revision":R,"records":{key:{rk:rev}},"settings":{key:rev}}.
      * Rows still at revision 0 (saved before revisions existed) are left out.
      */
-    public function revisionsJson(int $revision): string
+    public function revisionsJson(int $revision, ?CrmAccess $access = null): string
     {
         $records = [];
         foreach ($this->collections() as $key => $collection) {
+            $visibility = $access?->visibility($key) ?? 'all';
+            if ($visibility === 'none') {
+                continue;
+            }
+            if ($visibility === 'linked') {
+                $revs = $this->visibleRows($key, $collection, $access, ['record_key', 'data', 'revision'])->where('revision', '>', 0)->pluck('revision', 'record_key');
+                if ($revs->isNotEmpty()) {
+                    $records[$key] = $revs->map(fn ($r) => (int) $r)->all();
+                }
+
+                continue;
+            }
             $revs = DB::table($collection['table'])->where('revision', '>', 0)->pluck('revision', 'record_key');
             if ($revs->isNotEmpty()) {
                 $records[$key] = $revs->map(fn ($r) => (int) $r)->all();
@@ -97,13 +112,37 @@ class CrmStore
         ], JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
+    /** Rows of a collection as the user may see them (hidden rows left out, hidden fields removed). */
+    private function visibleRows(string $key, array $collection, ?CrmAccess $access, array $columns, int $since = 0): Collection
+    {
+        if ($access && $access->visibility($key) === 'none') {
+            return collect();
+        }
+        $q = DB::table($collection['table'])->orderBy('position')->orderBy('id');
+        if ($since > 0) {
+            $q->where('revision', '>', $since);
+        }
+        $rows = $q->get($columns)->each(function ($r) {
+            $r->data = Sealed::open($r->data);
+        });
+        if (! $access || $access->isSuper()) {
+            return $rows;
+        }
+
+        return $rows->filter(function ($r) use ($key, $access) {
+            $r->data = $access->visibleJson($key, (string) $r->record_key, $r->data);
+
+            return $r->data !== null;
+        })->values();
+    }
+
     /**
      * Everything changed after revision $since, as raw JSON:
      * {"revision":R,"full":bool,"settings":{key:[value,rev]},"removedSettings":[key],
      *  "collections":{key:{"upsert":[[rk,pos,data,rev]],"delete":[rk]}}}
      * $since = 0 returns the complete data set ("full": true).
      */
-    public function changesJson(int $since): string
+    public function changesJson(int $since, ?CrmAccess $access = null): string
     {
         $revision = $this->currentRevision();
         // A page older than the pruned deletion markers cannot be patched: send everything.
@@ -116,7 +155,8 @@ class CrmStore
             $q->where('revision', '>', $since);
         }
         foreach ($q->get(['setting_key', 'value', 'revision']) as $row) {
-            $settings[] = $this->jsonKey($row->setting_key).':['.$row->value.','.(int) $row->revision.']';
+            $value = $access ? $access->visibleSetting($row->setting_key, $row->value) : $row->value;
+            $settings[] = $this->jsonKey($row->setting_key).':['.$value.','.(int) $row->revision.']';
         }
 
         $tombs = $full ? collect() : DB::table('crm_tombstones')->where('revision', '>', $since)
@@ -130,19 +170,15 @@ class CrmStore
             }
         }
         foreach ($this->collections() as $key => $collection) {
-            $q = DB::table($collection['table'])->orderBy('position')->orderBy('id');
-            if (! $full) {
-                $q->where('revision', '>', $since);
-            }
-            $up = $q->get(['record_key', 'position', 'data', 'revision'])
+            $up = $this->visibleRows($key, $collection, $access, ['record_key', 'position', 'data', 'revision'], $full ? 0 : $since)
                 ->map(fn ($r) => '['.$this->jsonKey($r->record_key).','.(int) $r->position.','.$r->data.','.(int) $r->revision.']');
-            $del = collect($tombs->get($key, []))->map(fn ($t) => $this->jsonKey($t->record_key));
+            $del = ($access?->visibility($key) === 'none' ? collect() : collect($tombs->get($key, [])))->map(fn ($t) => $this->jsonKey($t->record_key));
             if ($full || $up->isNotEmpty() || $del->isNotEmpty()) {
                 $collections[] = $this->jsonKey($key).':{"upsert":['.$up->implode(',').'],"delete":['.$del->implode(',').']}';
             }
         }
 
-        return '{"revision":'.$revision.',"full":'.($full ? 'true' : 'false')
+        return '{"scope":'.$this->jsonKey($access?->scope() ?? '').',"revision":'.$revision.',"full":'.($full ? 'true' : 'false')
             .',"settings":{'.implode(',', $settings).'}'
             .',"removedSettings":['.implode(',', $removedSettings).']'
             .',"collections":{'.implode(',', $collections).'}}';
@@ -167,15 +203,25 @@ class CrmStore
             $revision = 1 + (int) DB::table('crm_meta')->where('meta_key', 'revision')->lockForUpdate()->value('value');
             DB::table('crm_meta')->where('meta_key', 'revision')->update(['value' => $revision]);
 
+            $access = $permissions === null || $permissions->isSuper() ? null : new CrmAccess($permissions);
+            $rewritten = false;
             $rejected = [];
             $allowed = [];
             foreach ($ops as $op) {
                 $key = (string) ($op['key'] ?? '');
-                $ok = $permissions === null || ($permissions->canWriteKey($key)
-                    // Wiping a whole collection (first save / restore) is Super Admin only.
-                    && (empty($op['replace']) || $permissions->isSuper()));
-                if ($ok) {
-                    $allowed[] = $this->normalise($op);
+                $op = $this->normalise($op);
+                if ($access) {
+                    $sent = $op;
+                    $op = isset($op['collection'])
+                        ? $access->filterWrite($op, $this->currentRows($op['collection']['table'], array_keys($op['upsert'])))
+                        : ($access->canWriteSetting($key, $op['value'] ?? null) ? $op : null);
+                    $rewritten = $rewritten || ($op !== null && $op !== $sent);
+                }
+                if ($op !== null) {
+                    if ($op['key'] === 'students' && isset($op['collection'])) {
+                        $op = $this->students()->prepare($op, $permissions?->user());
+                    }
+                    $allowed[] = $op;
                 } else {
                     $rejected[] = $key;
                 }
@@ -192,16 +238,29 @@ class CrmStore
                 throw new CrmConflict('changed', array_values(array_unique($conflicts)));
             }
             $this->checkUnique($allowed);
+            foreach ($allowed as $op) {
+                if ($op['key'] === 'students' && isset($op['collection'])) {
+                    $this->students()->checkDuplicates($op);
+                }
+            }
             $paidBefore = $this->paidTotals($this->touchedInvoices($allowed));
 
             // 2. … then write.
             $usersChanged = false;
+            $actor = ActivityLog::actor($permissions?->user());
             foreach ($allowed as $op) {
-                $this->write($op, $revision);
+                $this->write($op, $revision, $actor);
                 $usersChanged = $usersChanged || in_array($op['key'], ['roleUsers', 'customRoles'], true);
             }
 
             $this->checkOverpayment($paidBefore);
+            foreach ($allowed as $op) {
+                if ($op['key'] === 'students' && isset($op['collection'])) {
+                    $this->students()->syncAccounts($op);
+                    $this->students()->pruneFiles($op);
+                    $rewritten = $rewritten || ! empty($op['rewritten']);
+                }
+            }
             if ($usersChanged) {
                 app(UserDirectory::class)->syncFromRoleUsers();
             }
@@ -227,6 +286,8 @@ class CrmStore
                 'rejected' => array_values(array_unique($rejected)),
                 'revs' => (object) $revs,
                 'settingRevs' => (object) $settingRevs,
+                // The server changed what was sent (e.g. who added a student): the page should fetch it.
+                'rewritten' => $rewritten,
             ];
         });
     }
@@ -329,6 +390,7 @@ class CrmStore
         $out = [];
         foreach (array_chunk(array_values(array_unique(array_map('strval', $keys))), 500) as $chunk) {
             foreach (DB::table($table)->whereIn('record_key', $chunk)->get(['record_key', 'revision', 'data', 'position']) as $row) {
+                $row->data = Sealed::open($row->data);
                 $out[$row->record_key] = $row;
             }
         }
@@ -363,20 +425,24 @@ class CrmStore
         }
     }
 
-    private function write(array $op, int $revision): void
+    private function write(array $op, int $revision, array $actor): void
     {
         $now = now();
+        $log = [];
         $key = $op['key'];
 
         if (! isset($op['collection'])) {
             if ($op['kind'] === 'remove') {
+                $old = DB::table($this->settingsTable())->where('setting_key', $key)->value('value');
                 if (DB::table($this->settingsTable())->where('setting_key', $key)->delete()) {
+                    ActivityLog::insert([ActivityLog::row($key, '', $old, null, $actor)]);
                     $this->tombstone($key, [''], $revision);
                 }
 
                 return;
             }
             $exists = DB::table($this->settingsTable())->where('setting_key', $key)->first(['value']);
+            ActivityLog::insert([ActivityLog::row($key, '', $exists?->value, $op['value'], $actor)]);
             if ($exists === null) {
                 DB::table($this->settingsTable())->insert(['setting_key' => $key, 'value' => $op['value'], 'revision' => $revision, 'created_at' => $now, 'updated_at' => $now]);
             } elseif ($exists->value !== $op['value']) {
@@ -388,13 +454,19 @@ class CrmStore
 
         $table = $op['collection']['table'];
         if ($op['replace']) {
+            // A restore or first save: one line instead of one per record.
+            $log[] = $actor + ['action' => 'replace', 'data_key' => $key, 'record_key' => '', 'label' => count($op['upsert']).' records', 'changes' => null];
             $this->tombstone($key, DB::table($table)->pluck('record_key')->all(), $revision);
             DB::table($table)->delete();
         }
 
         $deleted = [];
         foreach (array_chunk(array_map('strval', array_keys($op['delete'])), 500) as $chunk) {
-            $existing = DB::table($table)->whereIn('record_key', $chunk)->pluck('record_key')->all();
+            $rows = DB::table($table)->whereIn('record_key', $chunk)->pluck('data', 'record_key');
+            $existing = array_map('strval', $rows->keys()->all());
+            foreach ($rows as $rk => $data) {
+                $log[] = ActivityLog::row($key, (string) $rk, Sealed::open($data), null, $actor);
+            }
             DB::table($table)->whereIn('record_key', $chunk)->delete();
             $deleted = array_merge($deleted, $existing);
         }
@@ -414,19 +486,23 @@ class CrmStore
             $refs = [
                 'unique_ref' => $this->uniqueRef($op['collection'], $u['data']),
                 'link_ref' => $this->linkRef($op['collection'], $u['data']),
-            ];
+            ] + $this->extraRefs($op['collection'], $u);
+            if (! $op['replace']) {
+                $log[] = ActivityLog::row($key, $rk, $cur?->data, $u['data'], $actor);
+            }
             if ($cur === null) {
-                $inserts[] = ['record_key' => $rk, 'position' => $u['pos'], 'data' => $u['data'], 'revision' => $revision, 'created_at' => $now, 'updated_at' => $now] + $refs;
+                $inserts[] = ['record_key' => $rk, 'position' => $u['pos'], 'data' => Sealed::seal($key, $u['data']), 'revision' => $revision, 'created_at' => $now, 'updated_at' => $now] + $refs;
             } elseif ($cur->data !== $u['data']) {
-                DB::table($table)->where('record_key', $rk)->update(['position' => $u['pos'], 'data' => $u['data'], 'revision' => $revision, 'updated_at' => $now] + $refs);
+                DB::table($table)->where('record_key', $rk)->update(['position' => $u['pos'], 'data' => Sealed::seal($key, $u['data']), 'revision' => $revision, 'updated_at' => $now] + $refs);
             } else {
                 // Same data: keep the revision, restore the number, move if needed.
-                DB::table($table)->where('record_key', $rk)->update(['position' => $u['pos'], 'unique_ref' => $refs['unique_ref']]);
+                DB::table($table)->where('record_key', $rk)->update(['position' => $u['pos']] + $refs);
             }
         }
         foreach (array_chunk($inserts, self::CHUNK) as $chunk) {
             DB::table($table)->insert($chunk);
         }
+        ActivityLog::insert($log);
 
         if ($op['order'] !== null) {
             $this->reorder($table, $op['order']);
@@ -540,6 +616,23 @@ class CrmStore
         $value = trim((string) ((json_decode($json, true) ?: [])[$field] ?? ''));
 
         return $value === '' ? null : mb_substr(strtoupper($value), 0, 191);
+    }
+
+    /** owner_ref (student of an invoice / custody row) and the students' duplicate-check columns. */
+    private function extraRefs(array $collection, array $u): array
+    {
+        $out = $u['refs'] ?? [];
+        if ($field = $collection['owner'] ?? null) {
+            $value = (string) ((json_decode($u['data'], true) ?: [])[$field] ?? '');
+            $out['owner_ref'] = $value === '' ? null : mb_substr($value, 0, 191);
+        }
+
+        return $out;
+    }
+
+    private function students(): StudentRecords
+    {
+        return app(StudentRecords::class);
     }
 
     private function linkRef(array $collection, string $json): ?string

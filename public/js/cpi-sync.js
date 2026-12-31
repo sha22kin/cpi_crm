@@ -173,11 +173,14 @@
         await resync(bn() ? 'তথ্য সঠিক না হওয়ায় সেভ হয়নি — সর্বশেষ তথ্য দেখানো হলো' : 'Not saved: the data was refused — the latest data is now shown');
         return;
       }
+      if (res.status === 403 && body.setup) { sessionEnded = true; window.location.href = body.setup; return; }
       if (!res.ok) throw new Error('HTTP ' + res.status);
       confirmed = next;
       rememberWritten(ops, body);
       if (failing) notify(bn() ? 'সার্ভারে সেভ আবার চালু হয়েছে' : 'Saving to server resumed', false);
       failing = false;
+      // The server added to what was sent (who added a student, saved photo links): fetch it soon.
+      if (body.rewritten) setTimeout(poll, 400);
       if (Array.isArray(body.rejected) && body.rejected.length) {
         console.warn('CPISync: no permission to save', body.rejected);
         await resync(bn() ? 'এই পরিবর্তন সেভ করার অনুমতি আপনার নেই — সংরক্ষিত হয়নি' : 'You do not have permission to save this change — it was not saved');
@@ -199,6 +202,14 @@
     if (reason === 'duplicate') {
       return b ? 'এই নম্বরটি (ইনভয়েস নং / শিক্ষার্থী আইডি) এর মধ্যে অন্য কেউ ব্যবহার করেছেন। সর্বশেষ তথ্য দেখানো হলো — আবার চেষ্টা করুন।'
         : 'That number (invoice no. / student ID) was just used by someone else. The latest data is now shown — please try again.';
+    }
+    if (reason === 'duplicate_student') {
+      return b ? 'এই শিক্ষার্থী আগে থেকেই আছে (একই ইমেইল, মোবাইল, রেজিস্ট্রেশন, রোল বা নাম ও জন্মতারিখ)। নতুন প্রোফাইল তৈরি হয়নি — সর্বশেষ তথ্য দেখানো হলো।'
+        : 'This student already exists (same e-mail, mobile, registration, roll, or name and date of birth). No new profile was created — the latest data is now shown.';
+    }
+    if (reason === 'bad_file') {
+      return b ? 'ফাইলটি নেওয়া যায়নি: ফাইলের ধরন মেলে না, অথবা এতে স্ক্রিপ্ট, ম্যাক্রো বা ভাইরাস আছে। কিছু সেভ হয়নি। অন্য ফাইল দিয়ে আবার চেষ্টা করুন।'
+        : 'The file was refused: it is not the type it claims to be, or it holds a script, macro or virus. Nothing was saved. Try again with another file.';
     }
     if (reason === 'overpaid') {
       return b ? 'এই বিলের টাকা এর মধ্যে অন্য কেউ আদায় করেছেন — একই বিলে দুবার আদায় আটকানো হয়েছে। সর্বশেষ তথ্য দেখানো হলো।'
@@ -235,7 +246,7 @@
   // ------------------------------------------------------------- receiving
 
   async function fetchChanges(from) {
-    const res = await fetch(cfg.changesUrl + '?since=' + encodeURIComponent(from), {
+    const res = await fetch(cfg.changesUrl + '?since=' + encodeURIComponent(from) + '&scope=' + encodeURIComponent(cfg.scope || ''), {
       credentials: 'same-origin', headers: { 'Accept': 'application/json' },
     });
     if (res.status === 401 || res.status === 419) { endSession(); return null; }
@@ -247,6 +258,8 @@
   function merge(ch) {
     const db = latestDb;
     let changed = false;
+    // A full answer also comes when this user's permissions were changed.
+    if (ch.full && ch.scope) cfg.scope = ch.scope;
 
     if (ch.full) {
       for (const key of Object.keys(db)) {

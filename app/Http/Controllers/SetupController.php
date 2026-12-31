@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Validation\Rules\Password;
+use App\Support\PasswordRules;
 use Illuminate\View\View;
 
 /**
@@ -37,7 +37,7 @@ class SetupController extends Controller
             'token' => ['required', 'string'],
             'name' => ['required', 'string', 'max:90'],
             'email' => ['required', 'email', 'max:191'],
-            'password' => ['required', 'string', 'confirmed', Password::min(8)],
+            'password' => [...PasswordRules::rules(), 'confirmed'],
         ]);
 
         if (! hash_equals((string) config('crm.setup_token'), $data['token'])) {

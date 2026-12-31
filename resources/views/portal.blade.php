@@ -20,7 +20,7 @@
   </style>
   <script type="application/json" id="cpi-state">{!! $stateJson !!}</script>
   <script type="application/json" id="cpi-revisions">{!! $revisionsJson !!}</script>
-  <script>
+  <script nonce="{{ app('csp.nonce') }}">
     window.CPI_CONFIG = {
       syncUrl: @json(route('sync')),
       changesUrl: @json(route('changes')),
@@ -32,14 +32,23 @@
       userPasswordUrl: @json(route('users.password', ['cpiUserId' => '__ID__'])),
       collections: @json($collections),
       superOnlyKeys: @json(config('crm.super_only_keys')),
+      scope: @json($scope),
+      securityUrl: @json(route('security')),
+      activityUrl: @json(route('activity')),
       user: @json($user),
       passwordSet: @json($passwordSet),
+      accounts: @json($accounts),
+      studentAccountsUrl: @json(route('student-accounts')),
+      studentPasswordUrl: @json(route('student-accounts.password', ['studentKey' => '__ID__'])),
+      studentStatusUrl: @json(route('student-accounts.status', ['studentKey' => '__ID__'])),
+      studentPanelUrl: @json(route('student.login')),
     };
     window.CPI_FONT_CSS = @json(asset('css/fonts.css'));
   </script>
   <script src="{{ asset('js/cpi-sync.js') }}?v={{ filemtime(public_path('js/cpi-sync.js')) }}"></script>
   <script src="{{ asset('js/cpi-i18n.js') }}?v={{ filemtime(public_path('js/cpi-i18n.js')) }}"></script>
+  <script src="{{ asset('js/cpi-users.js') }}?v={{ filemtime(public_path('js/cpi-users.js')) }}"></script>
   <script src="{{ asset('js/app.js') }}?v={{ filemtime(public_path('js/app.js')) }}"></script>
-  <script>CPII18n.start();</script>
+  <script nonce="{{ app('csp.nonce') }}">CPII18n.start();</script>
 </body>
 </html>

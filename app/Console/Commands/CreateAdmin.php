@@ -7,7 +7,7 @@ use App\Services\UserDirectory;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Validation\Rules\Password;
+use App\Support\PasswordRules;
 
 /**
  * Create the first Super Admin, or reset the password of any existing user.
@@ -28,7 +28,7 @@ class CreateAdmin extends Command
         $email = strtolower(trim((string) $this->argument('email')));
         $password = (string) ($this->option('password') ?? '');
         if ($password === '') {
-            $password = (string) $this->secret('Password (min. 8 characters)');
+            $password = (string) $this->secret('Password (min. 8 characters, letters and digits)');
             if ($password !== (string) $this->secret('Repeat password')) {
                 $this->error('Passwords do not match.');
 
@@ -38,7 +38,7 @@ class CreateAdmin extends Command
 
         $v = Validator::make(compact('email', 'password'), [
             'email' => ['required', 'email', 'max:191'],
-            'password' => ['required', Password::min(8)],
+            'password' => PasswordRules::rules(),
         ]);
         if ($v->fails()) {
             foreach ($v->errors()->all() as $msg) {
